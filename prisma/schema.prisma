@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserType {
+  STUDENT
+  WORKING_PROFESSIONAL
+  ROOM_PROVIDER
+  LANDLORD
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  EMAIL_VERIFIED
+  PHONE_VERIFIED
+  STUDENT_VERIFIED
+  LINKEDIN_VERIFIED
+}
+
+enum ListingIntent {
+  OFFERING
+  LOOKING_FOR
+}
+
+enum AccommodationType {
+  ROOM
+  WG_ROOM
+  APARTMENT
+  SUBLEASE
+  SHARED_APARTMENT
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_APPROVAL
+  ACTIVE
+  UNAVAILABLE
+  RENTED
+  EXPIRED
+  REMOVED
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  name               String
+  firstName          String
+  lastName           String
+  email              String             @unique
+  passwordHash       String
+  phone              String?
+  profileImage       String?
+  userType           UserType
+  city               String?
+  country            String              @default("Germany")
+  about              String?
+  organization       String?
+  jobTitle           String?
+  preferredCity      String?
+  maximumBudget      Decimal?             @db.Decimal(10, 2)
+  preferredMoveIn    DateTime?
+  preferredType      AccommodationType?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  listings           Listing[]
+  favorites          Favorite[]
+  sentMessages       Message[]
+  conversationsOne   Conversation[]     @relation("ConversationUserOne")
+  conversationsTwo   Conversation[]     @relation("ConversationUserTwo")
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model Listing {
+  id                    String            @id @default(cuid())
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title                 String
+  description           String
+  intent                ListingIntent
+  accommodationType     AccommodationType
+  city                  String
+  country               String            @default("Germany")
+  area                  String?
+  address               String?
+  latitude              Float?
+  longitude             Float?
+  rent                  Decimal?          @db.Decimal(10, 2)
+  budgetMin             Decimal?          @db.Decimal(10, 2)
+  budgetMax             Decimal?          @db.Decimal(10, 2)
+  deposit               Decimal?          @db.Decimal(10, 2)
+  additionalCosts       Decimal?          @db.Decimal(10, 2)
+  utilitiesIncluded     Boolean?
+  availableFrom         DateTime
+  minimumDurationMonths Int?
+  maximumDurationMonths Int?
+  furnished             Boolean?
+  registrationAvailable Boolean?
+  numberOfRooms         Float?
+  roomSize              Float?
+  apartmentSize         Float?
+  floor                 Int?
+  elevator              Boolean?
+  balcony               Boolean?
+  kitchen               Boolean?
+  internet              Boolean?
+  washingMachine        Boolean?
+  dishwasher            Boolean?
+  parking               Boolean?
+  smokingAllowed        Boolean?
+  petsAllowed           Boolean?
+  genderPreference      String?
+  studentPreferred      Boolean?
+  professionalPreferred Boolean?
+  contractAvailable     Boolean?
+  contactPreference     String?
+  status                ListingStatus     @default(ACTIVE)
+  expiresAt             DateTime?
+  images                ListingImage[]
+  favorites             Favorite[]
+  conversations         Conversation[]
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([city, status])
+  @@index([accommodationType, availableFrom])
+}
+
+model ListingImage {
+  id        String  @id @default(cuid())
+  listingId String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  imageUrl  String
+  position  Int     @default(0)
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  listingId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, listingId])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  listingId String
+  listing   Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  user1Id   String
+  user1     User      @relation("ConversationUserOne", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2Id   String
+  user2     User      @relation("ConversationUserTwo", fields: [user2Id], references: [id], onDelete: Cascade)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([listingId, user1Id, user2Id])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content        String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
